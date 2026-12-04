@@ -1,0 +1,24 @@
+{
+  "name": "Al Fatiha Dropshipping Platform",
+  "short_name": "Al Fatiha",
+  "description": "Al Fatiha Dropshipping Platform — Bangladeshi Dropshipping & Reseller Store",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8F9FA",
+  "theme_color": "#064E3B",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/assets/brand-logo.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/brand-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

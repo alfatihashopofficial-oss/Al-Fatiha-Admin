@@ -1,0 +1,138 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', 'Hind Siliguri', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-display: 'Outfit', 'Hind Siliguri', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  html {
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    overflow-x: clip;
+    min-width: 320px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-price {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Exact 3-column mobile product grid with responsive tablet & desktop scaling */
+.mobile-product-grid-3col {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (min-width: 768px) {
+  .mobile-product-grid-3col {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .mobile-product-grid-3col {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* Hide scrollbars on horizontal category/tab strips while preserving touch scroll */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Safe area support for modern iPhones & Android gesture bars */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@keyframes alfatiha-marquee {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-alfatiha-marquee {
+  display: flex;
+  width: max-content;
+  animation: alfatiha-marquee 34s linear infinite;
+}
+
+.animate-alfatiha-marquee:hover,
+.animate-alfatiha-marquee:focus-within {
+  animation-play-state: paused;
+}
+
+@keyframes alfatiha-shortcut-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate3d(1.2px, -2.5px, 0) rotate(3.2deg);
+  }
+  50% {
+    transform: translate3d(0, -1px, 0) rotate(0deg);
+  }
+  75% {
+    transform: translate3d(-1.2px, -2.5px, 0) rotate(-3.2deg);
+  }
+}
+
+.animate-shortcut-icon-float {
+  animation-name: alfatiha-shortcut-float;
+  animation-duration: 4.2s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform;
+  transform-origin: center;
+}
+
+@keyframes alfatiha-community-bob {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -3.5px, 0);
+  }
+}
+
+.animate-community-bob {
+  animation-name: alfatiha-community-bob;
+  animation-duration: 3.6s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-alfatiha-marquee {
+    animation-duration: 80s;
+  }
+  .animate-shortcut-icon-float,
+  .animate-community-bob {
+    animation: none !important;
+    transform: none !important;
+    will-change: auto;
+  }
+}
+
+

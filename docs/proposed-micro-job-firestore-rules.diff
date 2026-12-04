@@ -1,0 +1,228 @@
+# Proposed Firestore Security Rules & Indexes Diff — Job Post + Micro Job Integration
+#
+# IMPORTANT SAFETY NOTICE:
+# - Per strict production safety constraints, `firestore.rules` and `firestore.indexes.json`
+#   were NOT modified or deployed by this change.
+# - This file contains the exact proposed additions required before enabling live Firestore
+#   persistence for `microJobs`, `microJobIdempotency`, `microJobClaims`, and optional
+#   atomic wallet budget reservation/refund in `resellerWallets` + `walletTransactions`.
+# - Review carefully and test with the Firebase Rules Emulator before any production deploy.
+
+================================================================================
+1. PROPOSED ADDITION TO `firestore.rules` (insert BEFORE the final catch-all deny)
+================================================================================
+
++    // =========================================================================
++    // JOB POST + MICRO JOB INTEGRATION COLLECTIONS
++    // Collections: microJobs, microJobIdempotency, microJobClaims
++    // =========================================================================
++
++    match /microJobs/{jobId} {
++      // Public visitors can read ONLY approved, actively published jobs.
++      // Submitting resellers can read their own jobs (any status).
++      // Verified Super Admins can read all jobs.
++      allow read: if isSuperAdmin()
++                  || (isSignedIn() && resource.data.resellerUid == request.auth.uid)
++                  || (resource.data.status == 'approved' && resource.data.isPublished == true);
++
++      // Resellers can create ONLY a pending, unpublished job owned by themselves,
++      // with exact integer poisha bounds (10000..1000000 poisha = ৳100..৳10,000),
++      // exact 2% fee deduction, reward >= 50 poisha (৳0.50), and valid jobLimit.
++      allow create: if isSignedIn()
++                    && request.resource.data.jobId == jobId
++                    && request.resource.data.resellerUid == request.auth.uid
++                    && request.resource.data.status == 'pending'
++                    && request.resource.data.isPublished == false
++                    && request.resource.data.termsAccepted == true
++                    && request.resource.data.totalBudgetPoisha is int
++                    && request.resource.data.totalBudgetPoisha >= 10000
++                    && request.resource.data.totalBudgetPoisha <= 1000000
++                    && request.resource.data.companyChargePoisha is int
++                    && request.resource.data.netBudgetPoisha is int
++                    && (request.resource.data.companyChargePoisha + request.resource.data.netBudgetPoisha) == request.resource.data.totalBudgetPoisha
++                    && request.resource.data.rewardPerTaskPoisha is int
++                    && request.resource.data.rewardPerTaskPoisha >= 50
++                    && request.resource.data.jobLimit is int
++                    && request.resource.data.jobLimit >= 1
++                    && (request.resource.data.rewardPerTaskPoisha * request.resource.data.jobLimit) <= request.resource.data.netBudgetPoisha
++                    && request.resource.data.claimedTasksCount == 0
++                    && request.resource.data.completedTasksCount == 0
++                    && request.resource.data.remainingTasksCount == request.resource.data.jobLimit
++                    && request.resource.data.remainingBudgetPoisha == request.resource.data.netBudgetPoisha;
++
++      // Only Super Admins can approve, reject, pause, resume, edit, or moderate jobs.
++      // Authenticated non-owner workers can ONLY atomically increment claimedTasksCount by +1
++      // alongside creating their own deterministic microJobClaims/{MJC-jobId-uid} document.
++      allow update: if isSuperAdmin()
++                    || (
++                      isSignedIn()
++                      && resource.data.resellerUid != request.auth.uid
++                      && resource.data.status == 'approved'
++                      && resource.data.isPublished == true
++                      && resource.data.remainingTasksCount > 0
++                      && resource.data.remainingBudgetPoisha >= resource.data.rewardPerTaskPoisha
++                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
++                        'claimedTasksCount',
++                        'remainingTasksCount',
++                        'remainingBudgetPoisha',
++                        'remainingBudgetBdt',
++                        'status',
++                        'isPublished',
++                        'updatedAt'
++                      ])
++                      && request.resource.data.claimedTasksCount == resource.data.claimedTasksCount + 1
++                      && request.resource.data.remainingTasksCount == resource.data.remainingTasksCount - 1
++                      && request.resource.data.remainingBudgetPoisha == resource.data.remainingBudgetPoisha - resource.data.rewardPerTaskPoisha
++                      && existsAfter(/databases/$(database)/documents/microJobClaims/$('MJC-' + jobId + '-' + request.auth.uid))
++                    );
++
++      // Only Super Admins can delete a job, and ONLY when it has zero task/financial history.
++      allow delete: if isSuperAdmin()
++                    && resource.data.claimedTasksCount == 0
++                    && resource.data.completedTasksCount == 0
++                    && !(resource.data.walletReservationStatus in ['reserved', 'settled']);
++    }
++
++    match /microJobIdempotency/{idemId} {
++      allow read: if isSuperAdmin()
++                  || (isSignedIn() && resource.data.resellerUid == request.auth.uid);
++      allow create: if isSignedIn()
++                    && request.resource.data.idemId == idemId
++                    && request.resource.data.resellerUid == request.auth.uid;
++      allow update, delete: if false;
++    }
++
++    match /microJobClaims/{claimId} {
++      // Workers can read their own claims; job owners & Super Admins can read claims for review.
++      allow read: if isSuperAdmin()
++                  || (isSignedIn() && (resource.data.workerUid == request.auth.uid || resource.data.resellerUid == request.auth.uid));
++
++      // Worker creates deterministic claim doc MJC-{jobId}-{workerUid}, never for own job,
++      // and ALWAYS starts non-payout-eligible with empty proof fields.
++      allow create: if isSignedIn()
++                    && claimId == ('MJC-' + request.resource.data.jobId + '-' + request.auth.uid)
++                    && request.resource.data.workerUid == request.auth.uid
++                    && request.resource.data.resellerUid != request.auth.uid
++                    && request.resource.data.status == 'claimed'
++                    && request.resource.data.payoutEligible == false
++                    && request.resource.data.payoutStatus == 'not_eligible'
++                    && request.resource.data.proofText == ''
++                    && request.resource.data.proofUrl == ''
++                    && request.resource.data.proofImageUrl == '';
++
++      // Phase 2.2 Hardened Update Rules:
++      // 1) Worker can submit proof ONCE ONLY while status == 'claimed' (immutable once submitted!).
++      //    Worker can NEVER approve, reject, or set payoutEligible = true.
++      // 2) Only a verified Super Admin who is NOT the worker (blocks self-review!) can transition
++      //    status from 'submitted_pending_verification' -> 'verified_pending_payout' or 'rejected'.
++      //    Rejected tasks MUST carry a non-empty rejectionReason and payoutEligible == false.
++      //    ZERO wallet balance updates occur here (verification only).
++      allow update: if (
++                      isSuperAdmin()
++                      && resource.data.workerUid != request.auth.uid
++                      && resource.data.status == 'submitted_pending_verification'
++                      && request.resource.data.workerUid == resource.data.workerUid
++                      && request.resource.data.jobId == resource.data.jobId
++                      && request.resource.data.proofText == resource.data.proofText
++                      && request.resource.data.proofUrl == resource.data.proofUrl
++                      && request.resource.data.proofImageUrl == resource.data.proofImageUrl
++                      && (
++                        (
++                          request.resource.data.status == 'verified_pending_payout'
++                          && request.resource.data.payoutEligible == true
++                          && request.resource.data.payoutStatus == 'awaiting_future_payout_system'
++                        )
++                        || (
++                          request.resource.data.status == 'rejected'
++                          && request.resource.data.payoutEligible == false
++                          && request.resource.data.payoutStatus == 'ineligible_rejected'
++                          && request.resource.data.rejectionReason is string
++                          && request.resource.data.rejectionReason.size() >= 3
++                        )
++                      )
++                    )
++                    || (
++                      isSignedIn()
++                      && resource.data.workerUid == request.auth.uid
++                      && resource.data.status == 'claimed'
++                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
++                        'jobLink',
++                        'proofText',
++                        'proofUrl',
++                        'proofImageUrl',
++                        'status',
++                        'payoutEligible',
++                        'payoutStatus',
++                        'submittedAt',
++                        'updatedAt',
++                        'auditHistory'
++                      ])
++                      && request.resource.data.status == 'submitted_pending_verification'
++                      && request.resource.data.payoutEligible == false
++                      && request.resource.data.payoutStatus == 'not_eligible'
++                    );
++
++      allow delete: if false;
++    }
++
+================================================================================
+2. OPTIONAL PROPOSED ACTION 7 FOR ATOMIC WALLET BUDGET RESERVATION (if Admin SDK
+   IAM is unavailable and REST token transactions are used)
+================================================================================
+NOTE: Existing `resellerWallets/{resellerUid}` and `walletTransactions/{txnId}`
+rules (lines 1731-2010 of `firestore.rules`) currently whitelist ONLY 5 reseller
+debit/credit actions (`withdrawal_request`, `order_*_payment`,
+`delivery_charge_refund`, `mobile_recharge_payment_reserve`, `stg_order_payment`).
+To enable automatic reseller wallet balance deduction on Job Post submission
+(and atomic refund on Admin Reject), EITHER:
+  Option A (Recommended): Configure Firebase Admin SDK IAM credentials on Cloud Run
+    so `buildAdminFirestoreMicroJobAdapter` uses a server-authoritative
+    `MicroJobWalletAdapter` (`reserveJobBudgetAtomically` / `refundJobBudgetAtomically`)
+    inside `adminDb.runTransaction(...)` — requiring ZERO relaxation of client wallet rules.
+  Option B: Add Action 7 (`micro_job_budget_reserve`) to `resellerWallets/{uid}`
+    and `walletTransactions/{txnId}` coupled with `existsAfter(/databases/$(database)/documents/microJobs/...)`,
+    keeping Admin-only refund writes under `isSuperAdmin()`.
+
+NOTE (Phase 2.2): Worker task verification performs ZERO wallet credits, debits,
+or payouts. Worker payout rules remain out of scope until the future payout phase.
+
+================================================================================
+3. PROPOSED ADDITIONS TO `firestore.indexes.json`
+================================================================================
+(Single-field equality queries on `status`, `resellerUid`, and `workerUid` use
+Firestore automatic single-field indexes. Add the composite indexes below if
+server-side `orderBy` pagination is enabled later:)
+
++    {
++      "collectionGroup": "microJobs",
++      "queryScope": "COLLECTION",
++      "fields": [
++        { "fieldPath": "status", "order": "ASCENDING" },
++        { "fieldPath": "isPublished", "order": "ASCENDING" },
++        { "fieldPath": "createdAt", "order": "DESCENDING" }
++      ]
++    },
++    {
++      "collectionGroup": "microJobs",
++      "queryScope": "COLLECTION",
++      "fields": [
++        { "fieldPath": "resellerUid", "order": "ASCENDING" },
++        { "fieldPath": "createdAt", "order": "DESCENDING" }
++      ]
++    },
++    {
++      "collectionGroup": "microJobClaims",
++      "queryScope": "COLLECTION",
++      "fields": [
++        { "fieldPath": "workerUid", "order": "ASCENDING" },
++        { "fieldPath": "claimedAt", "order": "DESCENDING" }
++      ]
++    },
++    {
++      "collectionGroup": "microJobClaims",
++      "queryScope": "COLLECTION",
++      "fields": [
++        { "fieldPath": "status", "order": "ASCENDING" },
++        { "fieldPath": "submittedAt", "order": "DESCENDING" }
++      ]
++    }

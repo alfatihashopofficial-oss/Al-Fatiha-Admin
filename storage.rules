@@ -1,0 +1,141 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAuthorizedAdmin() {
+      return isSignedIn() && (
+        request.auth.token.get('admin', false) == true ||
+        (
+          'email' in request.auth.token &&
+          request.auth.token.email is string &&
+          request.auth.token.get('email_verified', false) == true &&
+          request.auth.token.email.lower() == 'smhasibur01324@gmail.com'
+        ) ||
+        firestore.exists(/databases/ai-studio-alfatihaonlinesh-fcb95f29-2c48-4842-a8e4-1b0824c5ef5f/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isActiveAccount() {
+      return isSignedIn() &&
+        firestore.exists(/databases/ai-studio-alfatihaonlinesh-fcb95f29-2c48-4842-a8e4-1b0824c5ef5f/documents/users/$(request.auth.uid)) &&
+        !(firestore.get(/databases/ai-studio-alfatihaonlinesh-fcb95f29-2c48-4842-a8e4-1b0824c5ef5f/documents/users/$(request.auth.uid)).data.get('accountStatus', 'active') in ['suspended', 'blocked']);
+    }
+
+    function isPlatformProjectEnabled(projectId) {
+      return !firestore.exists(/databases/ai-studio-alfatihaonlinesh-fcb95f29-2c48-4842-a8e4-1b0824c5ef5f/documents/stgSettings/platform_project_availability) ||
+        firestore.get(/databases/ai-studio-alfatihaonlinesh-fcb95f29-2c48-4842-a8e4-1b0824c5ef5f/documents/stgSettings/platform_project_availability).data.get('projects', {}).get(projectId, {}).get('enabled', true) != false;
+    }
+
+    function isValidSafeFileName(fileName) {
+      return fileName is string &&
+        fileName.size() >= 4 &&
+        fileName.size() <= 128 &&
+        fileName.matches('^[a-zA-Z0-9._-]+$');
+    }
+
+    function isValidImageUpload() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType != null &&
+        request.resource.contentType.matches('image/(jpeg|jpg|png|webp)');
+    }
+
+    // Product images: public read for customers/resellers, admin-only write with image validation
+    match /products/{productId}/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAuthorizedAdmin() && isValidImageUpload();
+      allow delete: if isAuthorizedAdmin();
+    }
+
+    // Store banners and branding assets: public read, admin-only write
+    match /banners/{targetId}/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAuthorizedAdmin() && isValidImageUpload();
+      allow delete: if isAuthorizedAdmin();
+    }
+
+    match /stg_products/{productId}/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAuthorizedAdmin() && isValidImageUpload();
+      allow delete: if isAuthorizedAdmin();
+    }
+
+    match /stg_banners/{projectId}/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAuthorizedAdmin() && isValidImageUpload();
+      allow delete: if isAuthorizedAdmin();
+    }
+
+    match /site_branding/{targetId}/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAuthorizedAdmin() && isValidImageUpload();
+      allow delete: if isAuthorizedAdmin();
+    }
+
+    // Authenticated user payment proofs & support attachments
+    match /payment_proofs/{targetId}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && isActiveAccount() && isValidImageUpload();
+      allow delete: if isAuthorizedAdmin();
+    }
+
+    match /support_attachments/{targetId}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && isActiveAccount() && isValidImageUpload();
+      allow delete: if isAuthorizedAdmin();
+    }
+
+    function isValidMicroJobImageUpload() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType != null &&
+        request.resource.contentType.matches('image/(jpeg|jpg|png|webp)');
+    }
+
+    // Micro Job proof screenshots: worker-owned upload path, immutable once uploaded, gated by Admin project availability
+    match /micro_job_proofs/{jobId}/{workerUid}/{fileName} {
+      allow read: if isSignedIn();
+      allow create: if resource == null &&
+        isValidMicroJobImageUpload() &&
+        isValidSafeFileName(fileName) && (
+          isAuthorizedAdmin() || (
+            isSignedIn() &&
+            request.auth.uid == workerUid &&
+            isActiveAccount() &&
+            isPlatformProjectEnabled('micro_job')
+          )
+        );
+      allow update: if false;
+      allow delete: if isAuthorizedAdmin() || (isSignedIn() && request.auth.uid == workerUid);
+    }
+
+    // Micro Job / Job Post cover images: public read for approved feed thumbnails, immutable once uploaded, gated by Admin permission & project availability
+    match /micro_job_covers/{resellerUid}/{fileName} {
+      allow read: if true;
+      allow create: if resource == null &&
+        isValidMicroJobImageUpload() &&
+        isValidSafeFileName(fileName) && (
+          isAuthorizedAdmin() || (
+            isSignedIn() &&
+            request.auth.uid == resellerUid &&
+            isActiveAccount() &&
+            isPlatformProjectEnabled('job_post')
+          )
+        );
+      allow update: if false;
+      allow delete: if isAuthorizedAdmin() || (isSignedIn() && request.auth.uid == resellerUid);
+    }
+
+    // Default deny for all other paths
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,852 @@
+AL FATIHA DROPSHIPPING PLATFORM
+
+COMPLETE SYSTEM UPDATE — PAYMENT, WALLET, AFFILIATE, PROJECT MANAGEMENT & PROJECT ON/OFF
+
+You are working on the EXISTING Al Fatiha Dropshipping Platform.
+
+Your task is to inspect and incrementally update the existing application according to every requirement below.
+
+This is NOT a request to rebuild the platform. Preserve the existing architecture, Firebase integration, authentication, user accounts, Admin Panel, reseller dashboard, products, orders, wallet history, commissions and all existing working features.
+
+Do not remove or replace existing functionality unless explicitly instructed below.
+
+IMPORTANT: First inspect the existing codebase, identify the relevant components, services, collections, routes, database fields and business logic. Then implement the requested changes carefully.
+
+---
+
+PART 1 — JOB POST PAYMENT SYSTEM
+
+1. Job Post button
+
+On the Job Post page, the main submission button must continue to display:
+
+Post Job
+
+Do not rename this button to:
+
+- Pay Now
+- Payment
+- Payment করুন
+- Any other payment-related wording
+
+When a user clicks Post Job, open a payment method selection screen.
+
+The screen must show exactly two main options:
+
+1. Manual Payment
+2. Auto Payment
+
+Do not show payment gateway brand names to normal users.
+
+For example, users must not see ZiniPay, SSLCOMMERZ or internal gateway provider names in the payment interface.
+
+Admin users may see provider names and API configuration options inside the Admin Panel.
+
+2. Manual Payment
+
+When the user selects Manual Payment:
+
+Display the payment methods that the Admin has configured.
+
+Supported payment methods should include:
+
+- bKash
+- Nagad
+- Rocket
+- Upay
+
+Use the existing payment architecture where possible.
+
+Admin must be able to configure the company's receiving number for each payment method.
+
+User payment flow:
+
+1. User selects a payment method.
+2. Display the corresponding company payment number.
+3. Provide a working Copy Number button.
+4. Show the exact amount the user must pay.
+5. User sends the full amount to the company payment number.
+6. User enters the Transaction ID.
+7. User uploads the payment screenshot from their phone gallery.
+8. User submits the payment information.
+
+The payment submission must enter the Admin Panel's manual payment verification queue.
+
+Admin must be able to:
+
+- View payment details.
+- View the submitted screenshot.
+- See the selected payment method.
+- See the Transaction ID.
+- See the payment amount.
+- Approve or reject the payment.
+- Record the verification result and timestamp.
+
+A manually submitted payment must NOT automatically become successful.
+
+Only after Admin verifies and approves the payment can the Job Post proceed to the next stage.
+
+Prevent duplicate Transaction ID submissions where appropriate.
+
+3. Auto Payment
+
+When the user selects Auto Payment:
+
+Show the available payment methods supported by the currently configured payment gateway.
+
+Supported methods may include:
+
+- bKash
+- Nagad
+- Rocket
+- Upay
+- Bank/payment methods supported by the configured provider
+
+The user-facing interface must continue to show only the generic option:
+
+Auto Payment
+
+Do not expose internal gateway provider names to normal users.
+
+Admin must be able to configure payment gateway APIs inside the Admin Panel.
+
+Support the existing configured provider integrations, including ZiniPay or SSLCOMMERZ where already implemented or safely supported by the existing architecture.
+
+Requirements:
+
+- API credentials must remain server-side.
+- Never expose secret keys in frontend code or public Firestore documents.
+- Use server-side payment initiation.
+- Generate unique transaction/order references.
+- Verify payment using trusted server-side callback, IPN or provider validation.
+- Handle success, failure, cancellation and duplicate callbacks.
+- Use idempotent payment finalization.
+- Never trust a client-side success message as proof of payment.
+
+The Job Post must proceed only after the server verifies successful payment.
+
+4. Full upfront payment
+
+The user must pay the full required Job Post amount upfront.
+
+Examples:
+
+Job amount| Required payment
+৳100| Full applicable amount
+৳10,000| Full applicable amount
+৳20,000| Full applicable amount
+৳100,000| Full applicable amount
+
+Do not impose an arbitrary maximum budget such as ৳10,000 if the existing architecture can safely support higher amounts.
+
+Inspect existing validation, database limits, integer-paisa calculations and payment provider limits before changing amount restrictions.
+
+Do not silently introduce a new maximum.
+
+5. Existing 2% Job Post company fee
+
+The existing Job Post company fee of 2% must remain.
+
+This 2% fee applies to all supported Job Post budgets, including small and large budgets.
+
+Examples include:
+
+- ৳100
+- ৳10,000
+- ৳20,000
+- ৳100,000
+
+Preserve the existing 2% calculation and accounting logic.
+
+Do not remove this fee or change its percentage.
+
+Inspect the existing code to determine whether the 2% is already included in the required payment amount or added separately.
+
+Do not silently change the existing calculation or introduce double charging.
+
+Display the amount breakdown clearly so the user understands the payment.
+
+Use integer paisa calculations to avoid floating-point currency errors.
+
+6. Job Post approval flow
+
+The correct workflow must be:
+
+1. User fills in the Job Post form.
+2. User clicks Post Job.
+3. User selects Manual Payment or Auto Payment.
+4. User completes the selected payment flow.
+5. Manual payment waits for Admin verification; Auto Payment waits for server verification.
+6. After successful payment verification, the Job Post enters Admin review.
+7. Admin reviews and approves the Job Post.
+8. Only after Admin approval does the Job become visible in Micro Job.
+
+Payment approval and Job Post approval are two separate steps.
+
+A successfully paid Job Post must not automatically become publicly available without Admin approval.
+
+---
+
+PART 2 — UNIFIED RESELLER MAIN WALLET
+
+1. One Main Wallet for all earnings
+
+All reseller earnings from every platform feature must be credited to the existing:
+
+Reseller Dashboard → Main Wallet
+
+Do not create separate withdrawable wallets for different earning sources.
+
+The following earnings must all go into the same Main Wallet:
+
+- Micro Job earnings
+- Product sale profits
+- Affiliate commissions
+- Lead Generation commissions
+- Other existing reseller commissions
+- Other eligible platform earnings
+
+All these earning sources must use the existing Main Wallet architecture.
+
+2. Preserve wallet history and accounting
+
+Inspect all existing wallet credit services and transaction records.
+
+Ensure every eligible earning source credits the same wallet balance.
+
+Maintain:
+
+- Correct transaction type
+- Source/reference ID
+- Amount
+- Timestamp
+- Transaction status
+- Idempotency protection
+- Audit history
+
+Do not duplicate balances or create a second wallet.
+
+Do not erase existing wallet history.
+
+Do not change unrelated existing wallet transactions.
+
+Prevent duplicate credits when callbacks, approvals or scheduled jobs run more than once.
+
+---
+
+PART 3 — MAIN WALLET WITHDRAWAL RULES
+
+Apply the following withdrawal policy to the unified Reseller Main Wallet.
+
+1. Withdrawal limits
+
+Minimum withdrawal amount:
+
+৳50
+
+Maximum withdrawal amount:
+
+Unlimited, subject to actual available balance and safe system/provider limits.
+
+A user cannot withdraw more than the available withdrawable balance.
+
+2. Withdrawal fee rules
+
+The company withdrawal fee depends on the requested withdrawal amount.
+
+Requested amount| Company fee| User receives
+৳1,000| 2% = ৳20| ৳980
+৳5,000| 2% = ৳100| ৳4,900
+৳5,001| 0%| ৳5,001
+৳6,000| 0%| ৳6,000
+৳10,000| 0%| ৳10,000
+
+Rules:
+
+- If withdrawal amount is less than or equal to ৳5,000, deduct 2%.
+- If withdrawal amount is greater than ৳5,000, deduct 0%.
+- Exactly ৳5,000 must still have a 2% fee.
+- Above ৳5,000 must have no withdrawal fee.
+
+This rule applies to ALL funds in the unified Main Wallet, regardless of whether the money came from Micro Job, product profit, Affiliate Commission or another eligible earning source.
+
+Do not apply the fee only to one earning category.
+
+3. Withdrawal display
+
+Before the user confirms a withdrawal, clearly display:
+
+- Requested withdrawal amount
+- Company withdrawal fee
+- Final amount the user will receive
+
+The fee must be calculated and validated server-side.
+
+The client must not be able to manipulate the fee or net payout amount.
+
+Preserve the existing withdrawal approval and payout workflow.
+
+Do not activate automatic live payouts unless they are already safely configured and explicitly approved.
+
+---
+
+PART 4 — RENAME REFERRAL SYSTEM TO AFFILIATE SYSTEM
+
+Referral System and Affiliate System are the same system.
+
+There must not be two separate systems.
+
+The user-facing terminology must be changed throughout the platform.
+
+Replace:
+
+- Referral System → Affiliate System
+- Referral Code → Affiliate ID
+- Refer Code → Affiliate ID
+- Referral Commission → Affiliate Commission
+- Referral History → Affiliate History
+- Referral Management → Affiliate Management
+
+Apply the terminology consistently in:
+
+- Registration page
+- Login/account-related screens where applicable
+- User profile
+- Reseller Dashboard
+- Commission history
+- Notifications
+- Reports
+- Admin Panel
+- Other user-facing pages
+
+Do not leave mixed Referral/Affiliate terminology in the interface.
+
+1. Registration Affiliate ID
+
+During registration, display the field label:
+
+Affiliate ID দিন
+
+Provide an input field.
+
+Do not display the words:
+
+- Optional
+- Required
+- Optional Field
+- Required Field
+
+The Affiliate ID must remain mandatory according to the existing registration requirement.
+
+Affiliate IDs must be:
+
+- Numeric
+- Unique
+- Validated
+- Properly associated with the affiliate account
+
+When a new user registers using an Affiliate ID, the system must correctly attribute that user's eligible commissions to the corresponding affiliate.
+
+Do not allow invalid or nonexistent Affiliate IDs.
+
+2. Database compatibility
+
+Do not blindly rename existing database collections or fields.
+
+First inspect the existing Referral-related database structure.
+
+Prefer maintaining existing backend field names and collection paths where possible while displaying Affiliate terminology in the UI.
+
+Preserve:
+
+- Existing referral relationships
+- Existing affiliate attribution
+- Historical commission records
+- User IDs
+- Existing transaction history
+
+If a database migration is genuinely necessary, prepare a migration plan and report it separately.
+
+Do not perform destructive migration or delete historical data.
+
+---
+
+PART 5 — ADMIN PANEL: AFFILIATE MANAGEMENT
+
+Add a new section in the Admin Panel:
+
+Affiliate Management
+
+The Affiliate System is one unified system, but commission settings must be configurable independently for each existing platform project.
+
+1. Project-wise Affiliate settings
+
+Admin must be able to select each existing eligible project and configure its Affiliate Commission settings.
+
+For every supported project, provide:
+
+- Enable Affiliate Commission
+- Disable Affiliate Commission
+- Commission Generation Stage
+- Commission Type
+- Commission Amount or Percentage
+
+Commission types:
+
+1. Fixed Amount
+2. Percentage
+
+For Fixed Amount:
+Admin enters the commission amount in BDT.
+
+For Percentage:
+Admin enters the commission percentage.
+
+2. Commission generation stage
+
+Inspect the existing projects and identify their actual supported earning/lead-generation stages.
+
+Where supported, Admin can configure the commission generation stage, including Lead Generation.
+
+Do not invent commission stages that do not exist in the project's actual workflow.
+
+If a project does not support a verifiable Lead Generation event, clearly mark that stage as unsupported for that project.
+
+Do not generate commissions from unverified or fabricated events.
+
+3. Project-wise settings
+
+Admin must be able to:
+
+- Enable Affiliate Commission for all eligible projects.
+- Enable it for only one project.
+- Enable it for selected projects.
+- Disable it for any project independently.
+
+Disabling Affiliate Commission for one project must not affect the other projects.
+
+When a project is disabled for Affiliate Commission, new eligible commission events for that project must not create new affiliate credits.
+
+Preserve existing historical commissions.
+
+4. Affiliate commission credit
+
+All approved Affiliate Commissions must be credited to the affiliate's existing Reseller Dashboard Main Wallet.
+
+Do not create a separate Affiliate Wallet.
+
+Ensure:
+
+- Correct affiliate attribution
+- Correct project attribution
+- Correct commission calculation
+- No duplicate commission credit
+- Server-side validation
+- Transaction history
+- Admin audit logs
+
+Use integer-paisa calculations for currency.
+
+---
+
+PART 6 — REMOVE ONLY THE OBSOLETE FREELANCING PROJECT
+
+The platform previously had a project named:
+
+Flancing Hub
+
+That project has now been replaced by:
+
+Digital Product
+
+The user noticed a separate entry called Freelancing Project in the Admin Panel and wants that obsolete project removed.
+
+First inspect the actual project registry, route definitions, components and Admin Panel project list.
+
+If a separate obsolete project named Freelancing Project exists, remove only that obsolete project entry and its unused references.
+
+CRITICAL RESTRICTIONS:
+
+- Do NOT delete Digital Product.
+- Do NOT hide Digital Product.
+- Do NOT disable Digital Product.
+- Do NOT remove Digital Product from the project registry.
+- Do NOT delete Digital Product products, orders, user history, settings or data.
+- Do NOT confuse Flancing Hub's previous identity with the current Digital Product project.
+- Do NOT delete a shared component or database collection used by Digital Product.
+
+If Freelancing Project and Digital Product share a project ID, route, collection or component, stop the destructive removal and report the conflict.
+
+Only remove Freelancing Project if it is confirmed to be a separate obsolete project and its removal is safe.
+
+The intended result is:
+
+- Freelancing Project: removed if confirmed obsolete and separate.
+- Digital Product: preserved and fully functional.
+
+---
+
+PART 7 — PROJECT-WISE ON/OFF SYSTEM IN ADMIN PANEL
+
+1. Identify all existing projects
+
+Inspect the actual platform and discover every existing project.
+
+Examples mentioned by the user include:
+
+- All Products
+- Mobile Recharge
+- Drive Offer
+- Passive Income
+- Digital Product
+- Other existing projects
+
+These are examples, not permission to create duplicate projects.
+
+Use the actual project registry and existing feature modules.
+
+Do not invent new projects.
+
+2. Admin ON/OFF controls
+
+Add an independent ON/OFF control for every existing project EXCEPT the three STG project sections.
+
+Admin must be able to independently:
+
+- Turn a project ON.
+- Turn a project OFF.
+- Turn it ON again later.
+
+The settings must be available from the Admin Panel.
+
+Every project must have its own availability state.
+
+Turning OFF one project must not affect any other project.
+
+Turning ON a project must restore its normal existing functionality.
+
+The settings must persist after:
+
+- Refresh
+- Logout and login
+- App restart
+- New user session
+
+Only authorized Admin users may modify these settings.
+
+Normal users may read the availability status required to display the correct screen, but must never be able to change it.
+
+3. What happens when a project is OFF?
+
+When Admin turns OFF a project:
+
+- Users must not be able to access its normal functionality.
+- Do not show broken pages.
+- Do not show blank screens.
+- Do not allow users to create new orders or transactions through the disabled project.
+- Display a beautiful Coming Soon screen or popup instead.
+
+Suggested English heading:
+
+Coming Soon
+
+Suggested Bangla heading:
+
+খুব শীঘ্রই চালু হচ্ছে!
+
+Suggested supporting text:
+
+আমরা এই প্রজেক্টটি আরও সুন্দরভাবে প্রস্তুত করছি। খুব শীঘ্রই আপনাদের জন্য চালু করা হবে। আমাদের সাথেই থাকুন।
+
+You may improve the wording to make it more attractive and professional.
+
+Design requirements:
+
+- Modern and premium appearance
+- Attractive layout
+- Responsive on mobile and desktop
+- Smooth, lightweight animation if appropriate
+- Al Fatiha branding
+- Beautiful typography
+- Proper Bangla and English language support
+- No unnecessary buttons
+- No unrelated order-history links
+
+When Admin turns the project ON again, its original page and functionality must return.
+
+4. Project availability must be enforced
+
+Do not implement this as a visual-only change.
+
+When a project is OFF:
+
+- Hide or disable its normal entry points.
+- Protect its routes.
+- Prevent new project actions and transactions.
+- Enforce availability checks in relevant server-side operations.
+- Preserve existing data and historical records.
+- Do not cancel or delete old orders or transactions.
+
+An OFF project must not continue accepting new operations through a direct URL or API request.
+
+Use the existing architecture and authorization patterns.
+
+---
+
+PART 8 — SPECIAL STG PROJECT REQUIREMENTS
+
+The correct project name is:
+
+STG
+
+Do not rename it to SDG.
+
+There are three existing STG project sections.
+
+Preserve all three sections, their data, routes, components and existing functionality.
+
+The three STG project sections are excluded from the new generic Admin ON/OFF controls described in Part 7.
+
+However, the user specifically requires the STG pages to display a beautiful Coming Soon experience.
+
+STG Coming Soon screen
+
+Display a polished full-page Coming Soon experience.
+
+Suggested heading:
+
+Coming Soon
+
+Suggested Bangla heading:
+
+খুব শীঘ্রই চালু হচ্ছে!
+
+Add a short attractive supporting message explaining that the STG project will launch soon.
+
+Important:
+
+- Do NOT show "অর্ডার হিস্টরি দেখুন".
+- Do NOT show an Order History button.
+- Do NOT show any similar order-history navigation link.
+- Remove the unwanted extra text or navigation that currently appears below the STG Coming Soon message.
+- The screen should look complete, attractive and professional.
+- It should occupy the appropriate full page area rather than looking like a small broken notice.
+- Support both mobile and desktop.
+
+Do not delete the three STG project sections or their data.
+
+Do not create a fourth STG project.
+
+---
+
+PART 9 — ADMIN PANEL ORGANIZATION
+
+Organize the relevant Admin Panel sections clearly.
+
+The Admin Panel must include or integrate the following management areas:
+
+1. Job Post Payment Management
+2. Manual Payment Verification
+3. Automatic Payment Gateway Configuration
+4. Company Payment Number Management
+5. Affiliate Management
+6. Project Availability Management
+
+Payment Management
+
+Admin can configure:
+
+- Manual payment receiving numbers for bKash, Nagad, Rocket and Upay.
+- Available Auto Payment gateway configuration.
+- API configuration and connection status.
+- Manual payment verification queue.
+
+Provider names may be displayed in the Admin Panel.
+
+Affiliate Management
+
+Admin can configure:
+
+- Project-wise Affiliate Commission enable/disable.
+- Supported commission generation stage.
+- Fixed or percentage commission.
+- Commission amount or percentage.
+- Settings and audit history.
+
+Project Availability Management
+
+Show every eligible existing project with its independent ON/OFF switch.
+
+Exclude the three STG project sections from this generic switch list.
+
+Do not duplicate projects.
+
+---
+
+PART 10 — SECURITY, ACCOUNTING AND DATA INTEGRITY
+
+This update involves payments, wallet balances, commissions and project availability. These operations must be secure.
+
+Requirements:
+
+- Use server-side payment verification.
+- Keep API secrets outside frontend code.
+- Protect Admin-only operations.
+- Validate all amounts on the server.
+- Use integer paisa for monetary calculations.
+- Use Firestore transactions or the existing safe atomic mechanism for balance changes.
+- Prevent duplicate payment finalization.
+- Prevent duplicate commission credits.
+- Prevent duplicate wallet credits.
+- Preserve existing transaction IDs and history.
+- Keep audit logs for Admin changes.
+- Prevent users from changing their own commission amounts.
+- Prevent users from changing project availability.
+- Do not trust client-submitted payment status, wallet balance or commission values.
+
+Do not introduce a new wallet system.
+
+Do not create separate withdrawable balances for Micro Job, Affiliate, Product Profit or other earnings.
+
+Use the existing Reseller Main Wallet.
+
+---
+
+PART 11 — TESTING REQUIREMENTS
+
+After implementation, run appropriate tests and provide an honest report.
+
+Job Post and Payment
+
+Test:
+
+1. Post Job button still displays Post Job.
+2. Clicking it opens Manual Payment and Auto Payment.
+3. Manual payment displays the correct Admin-configured company number.
+4. Copy Number works.
+5. Transaction ID and screenshot submission work.
+6. Manual payment waits for Admin approval.
+7. Auto Payment requires server-side verification.
+8. Failed or cancelled payment does not finalize the Job Post.
+9. Duplicate callbacks cannot create duplicate payments.
+10. Full upfront payment is enforced.
+11. Existing 2% Job Post company fee is preserved.
+12. Successful payment sends the Job Post to Admin review.
+13. Only Admin approval publishes it to Micro Job.
+
+Main Wallet and Withdrawal
+
+Test:
+
+1. Micro Job earnings credit the Main Wallet.
+2. Product profits credit the Main Wallet.
+3. Affiliate Commissions credit the Main Wallet.
+4. Other eligible commissions credit the Main Wallet.
+5. No separate withdrawable wallet is introduced.
+6. Minimum withdrawal is ৳50.
+7. Withdrawal of ৳5,000 deducts 2%.
+8. Withdrawal above ৳5,000 deducts 0%.
+9. User cannot withdraw more than the available balance.
+10. Repeated requests cannot deduct or pay twice.
+
+Affiliate System
+
+Test:
+
+1. All user-facing Referral labels are replaced with Affiliate terminology.
+2. Registration displays Affiliate ID দিন.
+3. Affiliate ID is numeric and unique.
+4. Valid Affiliate ID attribution works.
+5. Invalid Affiliate ID is rejected.
+6. Project-wise commission settings work independently.
+7. Fixed commission works.
+8. Percentage commission works.
+9. Disabled commission settings stop new eligible credits.
+10. Historical commissions remain intact.
+11. All approved commissions enter the Main Wallet.
+
+Project Cleanup and ON/OFF
+
+Test:
+
+1. Obsolete Freelancing Project is removed only if confirmed separate and safe.
+2. Digital Product remains intact and functional.
+3. All existing non-STG projects have independent ON/OFF controls.
+4. STG's three sections remain intact.
+5. Turning OFF one project does not affect another.
+6. OFF projects show Coming Soon.
+7. ON projects restore their original functionality.
+8. OFF projects cannot accept new actions through direct routes or APIs.
+9. Settings persist after refresh and a new session.
+10. Unauthorized users cannot change availability.
+11. STG Coming Soon has no Order History link or button.
+12. Mobile and desktop layouts work correctly.
+
+Run:
+
+- TypeScript checks
+- Build checks
+- Relevant unit tests
+- Integration tests
+- Firebase Emulator tests where available
+- Payment sandbox tests only where safely configured
+
+Clearly distinguish:
+
+- Tests run successfully
+- Tests blocked by missing environment or dependencies
+- Tests not run
+- Production behavior not yet verified
+
+Do not claim production readiness based only on mock or in-memory tests.
+
+---
+
+PART 12 — STRICT IMPLEMENTATION BOUNDARIES
+
+1. Work incrementally in the existing codebase.
+2. Do not rebuild the application.
+3. Do not replace the existing Firebase project.
+4. Do not create duplicate wallet systems.
+5. Do not delete existing users, products, orders, commissions or transaction history.
+6. Do not delete Digital Product.
+7. Remove only the obsolete Freelancing Project if safely identified as a separate project.
+8. Preserve all three STG sections.
+9. Do not rename STG to SDG.
+10. Do not change unrelated product, order, reseller or authentication logic.
+11. Do not deploy Firebase Rules, indexes, Storage Rules, Cloud Functions, Cloud Run or Scheduler without explicit approval.
+12. Do not modify production data.
+13. Do not perform destructive database migrations.
+14. Do not enable live payouts automatically.
+15. Do not expose payment API secrets.
+16. Do not invent project names, commission stages or payment capabilities.
+
+If any requirement conflicts with the existing architecture, report the conflict and propose a safe solution rather than silently changing the requirement.
+
+FINAL REPORT REQUIRED
+
+When finished, provide a detailed report in Bangla containing:
+
+1. What was inspected.
+2. What was changed.
+3. Job Post payment flow implementation status.
+4. Manual payment verification status.
+5. Auto Payment integration status.
+6. Confirmation of the existing 2% Job Post fee.
+7. Confirmation that all eligible earnings use the existing Main Wallet.
+8. Withdrawal fee implementation and test results.
+9. Affiliate terminology and registration changes.
+10. Affiliate Management implementation status.
+11. Project-wise commission configuration status.
+12. Whether the obsolete Freelancing Project was found and safely removed.
+13. Confirmation that Digital Product was preserved.
+14. Confirmation that all three STG sections were preserved.
+15. List of projects with ON/OFF controls.
+16. STG Coming Soon screen status.
+17. Files modified.
+18. Tests passed, failed or blocked.
+19. Any remaining work requiring my approval.
+
+Do not report a feature as completed unless it has actually been implemented and tested.
+
+The priority is to preserve existing working functionality, protect financial data, and implement the requested changes without damaging the current platform.
